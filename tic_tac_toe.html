@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tic Tac Toe — Simple Web Game</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#06b6d4;--muted:#94a3b8}
+    *{box-sizing:border-box}
+    body{margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, 'Helvetica Neue', Arial; background:linear-gradient(180deg,#071026 0%, #0b1220 100%); color:#e6eef6}
+    .container{width:min(760px,96vw); background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border-radius:12px; padding:20px; box-shadow:0 8px 30px rgba(2,6,23,0.7)}
+    header{display:flex;gap:16px;align-items:center;justify-content:space-between;margin-bottom:14px}
+    h1{font-size:20px;margin:0}
+    .controls{display:flex;gap:10px;align-items:center}
+    .btn{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 12px;border-radius:10px;color:inherit;cursor:pointer}
+    .btn.secondary{border-color:rgba(255,255,255,0.03);opacity:0.9}
+    .btn:active{transform:translateY(1px)}
+    main{display:flex;gap:20px;align-items:flex-start}
+    .board-wrap{flex:1}
+    .board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02));padding:12px;border-radius:10px}
+    .cell{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:48px;border-radius:8px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02));cursor:pointer;user-select:none;transition:transform .08s ease,box-shadow .08s}
+    .cell:hover{transform:translateY(-4px);box-shadow:0 8px 18px rgba(2,6,23,0.6)}
+    .cell.taken{cursor:default;opacity:0.95}
+    .status{margin-top:12px;font-size:14px;color:var(--muted)}
+    .side{width:260px}
+    .panel{background:rgba(255,255,255,0.02);padding:12px;border-radius:8px}
+    .row{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+    label{font-size:13px;color:var(--muted)}
+    select,input[type=radio]{margin-left:8px}
+    .score{display:flex;gap:8px;justify-content:space-between}
+    .score .item{flex:1;padding:8px;border-radius:8px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02));text-align:center}
+    .small{font-size:12px;color:var(--muted)}
+    footer{margin-top:12px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+    @media(max-width:720px){main{flex-direction:column} .side{width:100%}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Tic Tac Toe</h1>
+      <div class="controls">
+        <button id="resetBtn" class="btn">Reset Board</button>
+        <button id="newGameBtn" class="btn secondary">New Game (clear scores)</button>
+      </div>
+    </header>
+
+    <main>
+      <div class="board-wrap">
+        <div id="board" class="board" aria-label="Tic tac toe board">
+          <!-- cells inserted by JS -->
+        </div>
+        <div class="status" id="status">Choose mode and start playing.</div>
+      </div>
+
+      <aside class="side">
+        <div class="panel">
+          <div class="row">
+            <label>Mode</label>
+            <select id="modeSelect">
+              <option value="human">Two players (local)</option>
+              <option value="easy">Vs Computer (Easy)</option>
+              <option value="hard">Vs Computer (Unbeatable)</option>
+            </select>
+          </div>
+
+          <div class="row">
+            <label>You play as</label>
+            <div>
+              <label class="small"><input type="radio" name="playerMark" value="X" checked> X</label>
+              <label class="small"><input type="radio" name="playerMark" value="O"> O</label>
+            </div>
+          </div>
+
+          <div class="row score">
+            <div class="item">
+              <div class="small">Player X</div>
+              <div id="scoreX">0</div>
+            </div>
+            <div class="item">
+              <div class="small">Draws</div>
+              <div id="scoreD">0</div>
+            </div>
+            <div class="item">
+              <div class="small">Player O</div>
+              <div id="scoreO">0</div>
+            </div>
+          </div>
+
+          <div style="margin-top:10px;display:flex;gap:8px">
+            <button id="undoBtn" class="btn">Undo</button>
+            <button id="hintBtn" class="btn">Hint</button>
+          </div>
+        </div>
+
+        <div style="height:8px"></div>
+        <div class="panel small">
+          <strong>How to play</strong>
+          <p style="margin:8px 0 0">Click a cell to place your mark. Against the computer, choose difficulty. "Unbeatable" uses minimax.</p>
+        </div>
+      </aside>
+    </main>
+
+    <footer>
+      <div>Made for you — open <code>tic-tac-toe.html</code> in a browser.</div>
+      <div class="small">Tip: press New Game to clear scores.</div>
+    </footer>
+  </div>
+
+<script>
+// Tic Tac Toe game logic — single-file app
+const boardEl = document.getElementById('board');
+const statusEl = document.getElementById('status');
+const modeSelect = document.getElementById('modeSelect');
+const resetBtn = document.getElementById('resetBtn');
+const newGameBtn = document.getElementById('newGameBtn');
+const undoBtn = document.getElementById('undoBtn');
+const hintBtn = document.getElementById('hintBtn');
+const scoreXEl = document.getElementById('scoreX');
+const scoreOEl = document.getElementById('scoreO');
+const scoreDEl = document.getElementById('scoreD');
+
+let cells = Array(9).fill(null);
+let currentPlayer = 'X';
+let humanMark = 'X';
+let vsComputer = false;
+let hardAI = false;
+let gameOver = false;
+let history = [];
+let scores = {X:0,O:0,D:0};
+
+function renderBoard(){
+  boardEl.innerHTML = '';
+  for(let i=0;i<9;i++){
+    const div = document.createElement('div');
+    div.className = 'cell' + (cells[i]? ' taken':'');
+    div.dataset.index = i;
+    div.innerText = cells[i]||'';
+    div.addEventListener('click', onCellClick);
+    boardEl.appendChild(div);
+  }
+}
+
+function onCellClick(e){
+  const idx = +e.currentTarget.dataset.index;
+  if(gameOver || cells[idx]) return;
+  makeMove(idx, currentPlayer);
+  if(!gameOver && vsComputer && currentPlayer !== humanMark){
+    // computer already moved (if human played O and computer is X) - handled
+  }
+  if(!gameOver && vsComputer && currentPlayer !== humanMark){
+    // do nothing — turn already for human
+  } else if(!gameOver && vsComputer && currentPlayer !== humanMark){
+    // placeholder
+  }
+}
+
+function makeMove(index, player){
+  if(cells[index]) return;
+  history.push(cells.slice());
+  cells[index] = player;
+  renderBoard();
+  const winner = checkWinner(cells);
+  if(winner){
+    gameOver = true;
+    if(winner === 'D'){ statusEl.innerText = 'It\'s a draw!'; scores.D++; scoreDEl.innerText = scores.D }
+    else { statusEl.innerText = `${winner} wins!`; scores[winner]++; updateScores() }
+    return;
+  }
+  currentPlayer = player === 'X' ? 'O' : 'X';
+  statusEl.innerText = (vsComputer && currentPlayer !== humanMark) ? "Computer's turn" : `${currentPlayer}'s turn`;
+
+  if(vsComputer && currentPlayer !== humanMark && !gameOver){
+    // small timeout to let UI update
+    setTimeout(()=>{
+      const move = hardAI ? bestMoveMinimax(cells, currentPlayer) : bestMoveEasy(cells);
+      makeMove(move, currentPlayer);
+    }, 220);
+  }
+}
+
+function checkWinner(b){
+  const lines = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+  for(const [a,b1,c] of lines){
+    if(b[a] && b[a]===b[b1] && b[a]===b[c]) return b[a];
+  }
+  if(b.every(Boolean)) return 'D';
+  return null;
+}
+
+function updateScores(){
+  scoreXEl.innerText = scores.X;
+  scoreOEl.innerText = scores.O;
+}
+
+function resetBoard(){
+  cells = Array(9).fill(null);
+  history = [];
+  gameOver = false;
+  currentPlayer = 'X';
+  statusEl.innerText = "X's turn";
+  renderBoard();
+}
+
+function newGame(){
+  resetBoard();
+  scores = {X:0,O:0,D:0};
+  updateScores();
+  scoreDEl.innerText = 0;
+}
+
+// Easy AI: pick random empty cell (or winning/blocking move)
+function bestMoveEasy(board){
+  // try win
+  for(let i=0;i<9;i++){
+    if(!board[i]){
+      const copy = board.slice(); copy[i] = currentPlayer;
+      if(checkWinner(copy)===currentPlayer) return i;
+    }
+  }
+  // block
+  const opponent = currentPlayer==='X'?'O':'X';
+  for(let i=0;i<9;i++){
+    if(!board[i]){
+      const copy = board.slice(); copy[i] = opponent;
+      if(checkWinner(copy)===opponent) return i;
+    }
+  }
+  const empties = board.map((v,i)=>v?null:i).filter(v=>v!==null);
+  return empties[Math.floor(Math.random()*empties.length)];
+}
+
+// Hard AI: minimax
+function bestMoveMinimax(board, player){
+  function minimax(b, turn){
+    const winner = checkWinner(b);
+    if(winner === humanMark) return {score: -10};
+    if(winner && winner !== 'D' && winner !== humanMark) return {score: 10};
+    if(winner === 'D') return {score: 0};
+
+    const moves = [];
+    for(let i=0;i<9;i++){
+      if(!b[i]){
+        const newB = b.slice(); newB[i]=turn;
+        const result = minimax(newB, turn==='X'?'O':'X');
+        moves.push({index:i, score: result.score});
+      }
+    }
+    if(turn === currentPlayer){
+      // maximize
+      let best = moves[0];
+      for(const m of moves) if(m.score>best.score) best=m;
+      return best;
+    } else {
+      // minimize
+      let best = moves[0];
+      for(const m of moves) if(m.score<best.score) best=m;
+      return best;
+    }
+  }
+  const result = minimax(board.slice(), player);
+  return result.index;
+}
+
+// Hint: show best move (outline)
+function showHint(){
+  if(gameOver) return;
+  let move;
+  if(vsComputer && hardAI){
+    const saveCurr = currentPlayer;
+    // assume hint for human's mark
+    const turn = humanMark;
+    // compute best move for human (minimax where human tries to maximize)
+    // temporarily set currentPlayer to the human's opponent for minimax logic
+    move = (function(){
+      // small helper: try all moves and choose one that leads to best outcome for human
+      let best;
+      for(let i=0;i<9;i++){
+        if(!cells[i]){
+          const cp = cells.slice(); cp[i]=turn;
+          const score = scoreBoardForPlayer(cp, turn);
+          if(best===undefined||score>best.score) best={index:i,score};
+        }
+      }
+      return best?best.index:null;
+    })();
+  } else if(vsComputer && !hardAI){
+    move = bestMoveEasy(cells);
+  } else {
+    // two-player: no hint
+    statusEl.innerText = 'Hints are available only vs computer.'; setTimeout(()=>statusEl.innerText = `${currentPlayer}'s turn`, 1200); return;
+  }
+  if(move===null||move===undefined) return;
+  // highlight cell briefly
+  const cell = boardEl.querySelector(`.cell[data-index="${move}"]`);
+  if(cell){
+    cell.animate([{boxShadow:'0 0 0 0 rgba(6,182,212,0.0)'},{boxShadow:'0 0 18px 6px rgba(6,182,212,0.14)'}],{duration:700,iterations:1});
+  }
+}
+
+// Simple scoring function approximate for hint on minimax
+function scoreBoardForPlayer(board, player){
+  const winner = checkWinner(board);
+  if(winner===player) return 10;
+  if(winner==='D') return 0;
+  if(winner && winner!==player) return -10;
+  return 0; // fallback
+}
+
+// Undo
+function undo(){
+  if(history.length===0) return;
+  cells = history.pop();
+  gameOver = false;
+  currentPlayer = (function(){
+    // determine whose turn based on counts
+    const xCount = cells.filter(c=>c==='X').length;
+    const oCount = cells.filter(c=>c==='O').length;
+    return xCount<=oCount? 'X':'O';
+  })();
+  statusEl.innerText = `${currentPlayer}'s turn`;
+  renderBoard();
+}
+
+// wiring
+modeSelect.addEventListener('change', ()=>{
+  const val = modeSelect.value;
+  vsComputer = val !== 'human';
+  hardAI = val === 'hard';
+  resetBoard();
+});
+resetBtn.addEventListener('click', resetBoard);
+newGameBtn.addEventListener('click', newGame);
+undoBtn.addEventListener('click', undo);
+hintBtn.addEventListener('click', showHint);
+
+Array.from(document.getElementsByName('playerMark')).forEach(r=>r.addEventListener('change', (e)=>{
+  humanMark = e.target.value;
+  resetBoard();
+}));
+
+// initialize
+(function init(){
+  resetBoard();
+  updateScores();
+  statusEl.innerText = "X's turn";
+})();
+
+</script>
+</body>
+</html>
